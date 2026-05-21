@@ -1,0 +1,1966 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TARPapel Creator Pro - Desktop Poster Tiler</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#075985',
+              900: '#0c4a6e',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Fabric.js for Canvas Editing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+  <!-- jsPDF for Tiled Printable PDF Exports -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Google Fonts Pre-fetched for typographic versatility -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Cinzel:wght@700&family=Graduate&family=Inter:wght@400;600;800&family=Lobster&family=Montserrat:wght@400;700;900&family=Playfair+Display:ital,wght=1,700&family=Spicy+Rice&display=swap" rel="stylesheet">
+  
+  <style>
+    /* Custom thin scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(31, 41, 55, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.5);
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(156, 163, 175, 0.8);
+    }
+    /* Grid Canvas Visual Style */
+    .blueprint-grid {
+      background-size: 20px 20px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    }
+    .light .blueprint-grid {
+      background-size: 20px 20px;
+      background-image: 
+        linear-gradient(to right, rgba(0, 0, 0, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.05) 1px, transparent 1px);
+    }
+    /* Toast notifications style */
+    .toast {
+      animation: slideInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes slideInUp {
+      from { transform: translateY(100%) scale(0.9); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 font-sans h-screen flex flex-col overflow-hidden select-none transition-colors duration-200">
+
+  <!-- TOP APP BAR -->
+  <header class="bg-gray-900 border-b border-gray-800 px-4 py-2 flex items-center justify-between z-10">
+    <div class="flex items-center gap-3">
+      <div class="p-2 bg-brand-600 rounded-lg text-white shadow-lg shadow-brand-500/20">
+        <i data-lucide="layers" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h1 class="text-md font-extrabold tracking-wider bg-gradient-to-r from-brand-100 to-brand-500 bg-clip-text text-transparent">TARPAPEL CREATOR PRO</h1>
+        <p class="text-[10px] text-gray-400 font-semibold tracking-widest uppercase">Precision Tiling Poster Engine</p>
+      </div>
+    </div>
+
+    <!-- Tarp Size Quick Diagnostics -->
+    <div class="hidden lg:flex items-center gap-6 text-xs bg-gray-950 px-4 py-1.5 rounded-full border border-gray-800">
+      <div class="flex items-center gap-2">
+        <span class="text-gray-500 font-bold">Target Size:</span>
+        <span id="diagTarpSize" class="text-brand-400 font-extrabold">3.0 x 4.0 ft</span>
+      </div>
+      <div class="w-1 h-3 bg-gray-800 rounded"></div>
+      <div class="flex items-center gap-2">
+        <span class="text-gray-500 font-bold">Paper Tile:</span>
+        <span id="diagPaperSize" class="text-brand-400 font-extrabold">Letter (Portrait)</span>
+      </div>
+      <div class="w-1 h-3 bg-gray-800 rounded"></div>
+      <div class="flex items-center gap-2">
+        <span class="text-gray-500 font-bold">Total Sheets:</span>
+        <span id="diagTotalSheets" class="bg-brand-500 text-white px-2 py-0.5 rounded font-extrabold">6 Pages</span>
+      </div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-2">
+      <button id="btnUndo" class="p-2 hover:bg-gray-800 rounded-lg text-gray-400 hover:text-white transition" title="Undo (Ctrl+Z)">
+        <i data-lucide="undo-2" class="w-4 h-4"></i>
+      </button>
+      <button id="btnRedo" class="p-2 hover:bg-gray-800 rounded-lg text-gray-400 hover:text-white transition" title="Redo (Ctrl+Y)">
+        <i data-lucide="redo-2" class="w-4 h-4"></i>
+      </button>
+      <div class="w-px h-6 bg-gray-800 mx-1"></div>
+      <button id="toggleTheme" class="p-2 hover:bg-gray-800 rounded-lg text-gray-400 hover:text-white transition" title="Toggle Light/Dark Theme">
+        <i data-lucide="sun" id="themeIcon" class="w-4 h-4"></i>
+      </button>
+      
+      <!-- Export Trigger Dropdown Container -->
+      <div class="relative inline-block text-left">
+        <button id="btnExportMenu" class="bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-2 shadow-lg shadow-brand-500/20 transition-all duration-150">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>PRINT / EXPORT</span>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+        </button>
+        <!-- Export Dropdown -->
+        <div id="exportDropdown" class="hidden absolute right-0 mt-2 w-64 bg-gray-900 border border-gray-800 rounded-xl shadow-2xl z-50 overflow-hidden divide-y divide-gray-800">
+          <div class="p-2">
+            <button onclick="exportToTiledPDF()" class="w-full flex items-center gap-3 px-3 py-2.5 text-xs text-left text-gray-200 hover:bg-brand-600 hover:text-white rounded-lg transition">
+              <div class="p-1.5 bg-rose-500/10 text-rose-400 rounded">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <p class="font-bold">Generate Printable PDF</p>
+                <p class="text-[9px] text-gray-400">Perfectly Tiled 300 DPI Document</p>
+              </div>
+            </button>
+            <button onclick="exportToSinglePNG()" class="w-full flex items-center gap-3 px-3 py-2.5 text-xs text-left text-gray-200 hover:bg-brand-600 hover:text-white rounded-lg transition mt-1">
+              <div class="p-1.5 bg-emerald-500/10 text-emerald-400 rounded">
+                <i data-lucide="image" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <p class="font-bold">Save Master Poster (PNG)</p>
+                <p class="text-[9px] text-gray-400">Single huge high-resolution file</p>
+              </div>
+            </button>
+          </div>
+          <div class="p-2 bg-gray-950/50">
+            <button onclick="triggerProjectDownload()" class="w-full flex items-center justify-between px-3 py-2 text-[11px] text-gray-400 hover:text-white transition">
+              <span>Save Editable Tarp project</span>
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="triggerProjectUploadClick()" class="w-full flex items-center justify-between px-3 py-2 text-[11px] text-gray-400 hover:text-white transition mt-1">
+              <span>Load Existing Tarp project</span>
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- WORKSPACE WRAPPER -->
+  <div class="flex-1 flex overflow-hidden">
+    
+    <!-- LEFT SIDEBAR: CREATION PANEL -->
+    <aside class="w-80 bg-gray-900 border-r border-gray-800 flex flex-col overflow-y-auto">
+      
+      <!-- SECTION 1: TARP DIMENSIONS & PRINTING SETUP -->
+      <div class="p-4 border-b border-gray-800">
+        <div class="flex items-center gap-2 mb-3 text-brand-400">
+          <i data-lucide="sliders" class="w-4 h-4"></i>
+          <h2 class="text-xs font-black tracking-widest uppercase">Canvas & Printing Setup</h2>
+        </div>
+        
+        <!-- Tarpaulin Preset Dimensions -->
+        <div class="space-y-3">
+          <div>
+            <label class="text-[11px] text-gray-400 font-bold block mb-1">Select Banner Size (Feet)</label>
+            <select id="selectTarpPreset" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs text-white focus:border-brand-500 focus:outline-none">
+              <option value="2x3">2 ft × 3 ft (Small Event Banner)</option>
+              <option value="3x4" selected>3 ft × 4 ft (Standard Poster)</option>
+              <option value="4x6">4 ft × 6 ft (Large Backdrop)</option>
+              <option value="5x7">5 ft × 7 ft (Huge Stage Banner)</option>
+              <option value="6x8">6 ft × 8 ft (Exhibition Wall)</option>
+              <option value="custom">Custom Banner Size...</option>
+            </select>
+          </div>
+
+          <!-- Custom Dimensions (Shown only when Custom is chosen) -->
+          <div id="customSizeContainer" class="hidden grid grid-cols-2 gap-2 p-2.5 bg-gray-950 rounded-lg border border-gray-800">
+            <div>
+              <label class="text-[9px] text-gray-500 font-extrabold uppercase block mb-1">Width (ft)</label>
+              <input type="number" id="customTarpWidth" value="3" min="1" max="20" step="0.5" class="w-full bg-gray-900 border border-gray-800 rounded-md px-2 py-1 text-xs text-white">
+            </div>
+            <div>
+              <label class="text-[9px] text-gray-500 font-extrabold uppercase block mb-1">Height (ft)</label>
+              <input type="number" id="customTarpHeight" value="4" min="1" max="20" step="0.5" class="w-full bg-gray-900 border border-gray-800 rounded-md px-2 py-1 text-xs text-white">
+            </div>
+          </div>
+
+          <!-- Canvas Background Controller -->
+          <div>
+            <label class="text-[11px] text-gray-400 font-bold block mb-1">Canvas Background</label>
+            <div class="flex items-center gap-1.5 bg-gray-950 px-2 py-1.5 rounded-lg border border-gray-800">
+              <input type="color" id="canvasBgColor" value="#111827" class="w-6 h-6 bg-transparent border-0 cursor-pointer">
+              <span class="text-[10px] uppercase text-gray-400 font-mono" id="canvasBgColorHex">#111827</span>
+            </div>
+          </div>
+
+          <!-- Printable Paper Tile Size Selector -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] text-gray-400 font-bold block mb-1">Paper Material</label>
+              <select id="selectPaperType" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-2 text-xs text-white focus:border-brand-500 focus:outline-none">
+                <option value="Letter">Letter (Short)</option>
+                <option value="Legal">Legal (Long)</option>
+                <option value="A4">A4 Standard</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-400 font-bold block mb-1">Orientation</label>
+              <select id="selectPaperOrientation" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-2 text-xs text-white focus:border-brand-500 focus:outline-none">
+                <option value="portrait" selected>Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Overlap settings and margins -->
+          <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-gray-400 font-semibold">Taping Overlap Margin:</span>
+              <span id="overlapDisplayVal" class="text-brand-400 font-extrabold">0.5 inch</span>
+            </div>
+            <input type="range" id="inputOverlap" min="0" max="1" step="0.1" value="0.5" class="w-full accent-brand-500">
+            <p class="text-[10px] text-gray-500">Includes printable dotted trim guides for hassle-free physical gluing.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: ADD GRAPHIC / IMAGE ASSETS -->
+      <div class="p-4 border-b border-gray-800">
+        <div class="flex items-center gap-2 mb-3 text-brand-400">
+          <i data-lucide="image-plus" class="w-4 h-4"></i>
+          <h2 class="text-xs font-black tracking-widest uppercase">Insert & Enhance Images</h2>
+        </div>
+
+        <div class="space-y-3">
+          <!-- File Uploader -->
+          <div class="border-2 border-dashed border-gray-800 hover:border-brand-500/50 rounded-xl p-4 text-center cursor-pointer transition relative group">
+            <input type="file" id="imageInput" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer">
+            <i data-lucide="upload-cloud" class="w-8 h-8 text-gray-500 group-hover:text-brand-400 mx-auto mb-2 transition"></i>
+            <span class="text-xs text-gray-300 block font-bold">Upload PNG, JPG or SVG</span>
+            <span class="text-[10px] text-gray-500 block mt-1">Enhance Low-Res automatic trigger</span>
+          </div>
+
+          <!-- Enhancement Preset Actions -->
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="insertSampleGraphic('confetti')" class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-gray-950 border border-gray-800 text-gray-300 hover:text-white rounded-lg text-xs transition">
+              <span>🎉 Confetti</span>
+            </button>
+            <button onclick="insertSampleGraphic('gold-stars')" class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-gray-950 border border-gray-800 text-gray-300 hover:text-white rounded-lg text-xs transition">
+              <span>⭐ Stars</span>
+            </button>
+            <button onclick="insertSampleGraphic('balloons')" class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-gray-950 border border-gray-800 text-gray-300 hover:text-white rounded-lg text-xs transition text-center col-span-2">
+              <span>🎈 Add Celebration Balloons Pack</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 3: TEXT DESIGNS & PRESET TYPOGRAPHY -->
+      <div class="p-4 flex-1">
+        <div class="flex items-center justify-between mb-3 text-brand-400">
+          <div class="flex items-center gap-2">
+            <i data-lucide="type" class="w-4 h-4"></i>
+            <h2 class="text-xs font-black tracking-widest uppercase">Add Typography</h2>
+          </div>
+          <button id="btnAddText" class="px-2 py-1 bg-brand-600 hover:bg-brand-500 text-white font-bold text-[10px] rounded flex items-center gap-1">
+            <i data-lucide="plus" class="w-3 h-3"></i> Add Blank
+          </button>
+        </div>
+
+        <p class="text-[11px] text-gray-500 mb-2">Click any stylized banner preset to instantly inject highly customizable layout headers:</p>
+
+        <!-- Typography Presets Gallery -->
+        <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+          <!-- Preset 1 -->
+          <button onclick="insertTextPreset('birthday')" class="w-full text-left bg-gradient-to-r from-red-500/10 via-amber-500/10 to-yellow-500/10 hover:from-red-500/20 border border-gray-800 hover:border-amber-500 p-2.5 rounded-lg flex flex-col justify-between transition group">
+            <span class="text-[9px] text-amber-400 font-extrabold tracking-widest uppercase">CELEBRATIONS</span>
+            <span class="text-sm font-extrabold text-white mt-1" style="font-family: 'Spicy Rice', cursive;">HAPPY BIRTHDAY</span>
+          </button>
+
+          <!-- Preset 2 -->
+          <button onclick="insertTextPreset('neon')" class="w-full text-left bg-gradient-to-r from-fuchsia-500/10 via-pink-500/10 to-indigo-500/10 hover:from-fuchsia-500/20 border border-gray-800 hover:border-pink-500 p-2.5 rounded-lg flex flex-col justify-between transition group">
+            <span class="text-[9px] text-fuchsia-400 font-extrabold tracking-widest uppercase">NEON GLOW PARTY</span>
+            <span class="text-sm font-black text-white mt-1 tracking-tight" style="font-family: 'Bebas Neue', sans-serif; text-shadow: 0 0 5px #f43f5e">DISCO REUNION</span>
+          </button>
+
+          <!-- Preset 3 -->
+          <button onclick="insertTextPreset('graduation')" class="w-full text-left bg-gradient-to-r from-blue-900/20 to-indigo-950/20 hover:from-blue-900/30 border border-gray-800 hover:border-blue-500 p-2.5 rounded-lg flex flex-col justify-between transition group">
+            <span class="text-[9px] text-blue-400 font-extrabold tracking-widest uppercase">ACADEMIC / GOLD</span>
+            <span class="text-xs font-black text-white mt-1" style="font-family: 'Graduate', sans-serif;">CONGRATULATIONS CLASS</span>
+          </button>
+
+          <!-- Preset 4 -->
+          <button onclick="insertTextPreset('elegant')" class="w-full text-left bg-gradient-to-r from-stone-800/50 to-amber-950/20 hover:from-stone-800/80 border border-gray-800 hover:border-yellow-600 p-2.5 rounded-lg flex flex-col justify-between transition group">
+            <span class="text-[9px] text-amber-500 font-extrabold tracking-widest uppercase">ELEGANT WEDDING</span>
+            <span class="text-xs italic text-stone-200 mt-1 font-serif" style="font-family: 'Cinzel', serif;">Save the Date</span>
+          </button>
+        </div>
+
+        <!-- FONT UPLOADER -->
+        <div class="space-y-2 mt-4 pt-4 border-t border-gray-800">
+          <label class="text-[11px] text-gray-400 font-bold block">Upload Custom Font (.ttf / .otf / .woff)</label>
+          <div class="relative flex items-center justify-center border border-dashed border-gray-800 hover:border-brand-500 rounded-lg p-2.5 cursor-pointer transition">
+            <input type="file" id="fontUploadInput" accept=".ttf,.otf,.woff" class="absolute inset-0 opacity-0 cursor-pointer">
+            <span class="text-xs text-gray-400 font-bold flex items-center gap-1.5"><i data-lucide="font" class="w-3.5 h-3.5"></i> Upload Font File</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER CANVAS AREA -->
+    <main class="flex-1 bg-gray-950 flex flex-col relative overflow-hidden">
+      
+      <!-- CANVAS STATUS / ZOOM / PAN BAR -->
+      <div class="bg-gray-900 border-b border-gray-800 px-4 py-2 flex items-center justify-between z-10">
+        <div class="flex items-center gap-2">
+          <!-- Toggle Tile Overlay Visibility -->
+          <button id="btnToggleGrid" class="flex items-center gap-1.5 px-3 py-1 bg-brand-600 text-white rounded-md text-xs font-semibold hover:bg-brand-500 transition shadow">
+            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            <span>Hide Sheet Boundaries</span>
+          </button>
+          
+          <span class="text-xs text-gray-500 flex items-center gap-1">
+            <i data-lucide="info" class="w-3.5 h-3.5 text-gray-400"></i>
+            Grey lines represent where sheets of paper overlap.
+          </span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 bg-gray-950 px-2.5 py-1 rounded-lg border border-gray-800">
+            <button id="btnZoomOut" class="text-gray-400 hover:text-white transition"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
+            <span id="txtZoomLevel" class="text-xs font-bold w-12 text-center text-gray-300">100%</span>
+            <button id="btnZoomIn" class="text-gray-400 hover:text-white transition"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+          </div>
+          <button id="btnResetZoom" class="text-[10px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2 py-1 rounded">Fit Screen</button>
+        </div>
+      </div>
+
+      <!-- MAIN FABRIC CANVAS ENVELOPE -->
+      <div id="canvasParent" class="flex-1 relative overflow-auto flex items-center justify-center blueprint-grid p-8">
+        
+        <!-- Fabric target node inside container styled with shadows -->
+        <div class="relative bg-white shadow-2xl transition-shadow border border-gray-800" style="width: 600px; height: 800px;">
+          <canvas id="tarpCanvas"></canvas>
+          
+          <!-- ABSOLUTE SHEET COUNTER FLOATING WATERMARK -->
+          <div class="absolute bottom-4 right-4 bg-gray-950/90 text-brand-400 text-[10px] font-black tracking-widest px-3 py-1.5 rounded border border-gray-800 pointer-events-none uppercase shadow-lg">
+            REAL DIMENSIONS: <span id="realDimW">3</span>ft x <span id="realDimH">4</span>ft
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM PAGE TILE NAVIGATOR / DIAGNOSTIC METRICS -->
+      <div class="bg-gray-900 border-t border-gray-800 p-3 z-10 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="text-xs font-black text-gray-400 tracking-wider uppercase">Assembly Plan:</span>
+          <div id="tileMatrixGrid" class="flex items-center gap-1 bg-gray-950 p-1.5 rounded-lg border border-gray-800">
+            <!-- Dynamically populated grid indicators of Letter paper tiling -->
+          </div>
+        </div>
+
+        <div class="text-xs text-gray-400 text-center md:text-right">
+          Physical dimensions on paper: <strong class="text-white" id="infoPaperSheetCount">6 Sheets</strong> of <span class="text-brand-400" id="infoPaperSizeText">Letter</span> standard required.
+          <span class="block text-[10px] text-gray-500">Each page contains standard crop-cutting lines & designated pasting gutters.</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT PROPERTIES / COMPONENT MANAGER PANEL -->
+    <aside class="w-80 bg-gray-900 border-l border-gray-800 flex flex-col overflow-y-auto">
+      
+      <!-- NO SELECTION PLACEHOLDER -->
+      <div id="panelNoSelection" class="p-6 text-center my-auto flex flex-col items-center justify-center text-gray-500">
+        <i data-lucide="sparkles" class="w-10 h-10 text-gray-700 mb-2"></i>
+        <p class="text-xs font-bold text-gray-400">Select an object to customize</p>
+        <p class="text-[10px] text-gray-600 mt-1">Add images or presets from the left sidebar to start designing your awesome tarpaulin.</p>
+      </div>
+
+      <!-- TEXT CONTROL PANEL -->
+      <div id="panelTextSettings" class="hidden flex flex-col divide-y divide-gray-800">
+        <!-- Text Styling header -->
+        <div class="p-4">
+          <div class="flex items-center justify-between mb-3 text-brand-400">
+            <span class="text-xs font-black tracking-widest uppercase">Text Properties</span>
+            <span class="text-[10px] bg-brand-500/10 text-brand-400 px-2 py-0.5 rounded font-extrabold">Active</span>
+          </div>
+          
+          <!-- Raw Text Value Input -->
+          <textarea id="txtValInput" rows="2" class="w-full bg-gray-950 border border-gray-800 rounded-lg p-2 text-xs text-white focus:border-brand-500 focus:outline-none" placeholder="Enter text content..."></textarea>
+        </div>
+
+        <!-- Typography options -->
+        <div class="p-4 space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Font Family</label>
+              <select id="textFontFamily" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none">
+                <option value="Inter" style="font-family: 'Inter';">Inter (Modern)</option>
+                <option value="Bebas Neue" style="font-family: 'Bebas Neue';">Bebas Neue</option>
+                <option value="Anton" style="font-family: 'Anton';">Anton (Heavy)</option>
+                <option value="Lobster" style="font-family: 'Lobster';">Lobster</option>
+                <option value="Spicy Rice" style="font-family: 'Spicy Rice';">Spicy Rice</option>
+                <option value="Graduate" style="font-family: 'Graduate';">Graduate</option>
+                <option value="Cinzel" style="font-family: 'Cinzel';">Cinzel (Classic)</option>
+                <option value="Playfair Display" style="font-family: 'Playfair Display';">Playfair Display</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Size</label>
+              <input type="number" id="textFontSize" min="10" max="400" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2 py-1 text-xs text-white">
+            </div>
+          </div>
+
+          <!-- Color settings -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Fill Color</label>
+              <div class="flex items-center gap-1.5 bg-gray-950 px-2 py-1 rounded-lg border border-gray-800">
+                <input type="color" id="textColor" class="w-6 h-6 bg-transparent border-0 cursor-pointer">
+                <span class="text-[10px] uppercase text-gray-400 font-mono" id="textColorHex">#ffffff</span>
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] text-gray-400 block mb-1">Outline (Stroke)</label>
+              <div class="flex items-center gap-1.5 bg-gray-950 px-2 py-1 rounded-lg border border-gray-800">
+                <input type="color" id="textStrokeColor" class="w-6 h-6 bg-transparent border-0 cursor-pointer">
+                <input type="number" id="textStrokeWidth" min="0" max="30" value="0" class="w-10 bg-transparent text-center text-xs text-white border-0">
+              </div>
+            </div>
+          </div>
+
+          <!-- TEXT ALIGNMENTS AND STYLINGS -->
+          <div class="flex items-center gap-1.5 justify-between py-1.5">
+            <div class="flex bg-gray-950 rounded-lg p-0.5 border border-gray-800">
+              <button onclick="setTextAlign('left')" class="p-1.5 hover:bg-gray-800 text-gray-400 rounded transition" title="Align Left"><i data-lucide="align-left" class="w-3.5 h-3.5"></i></button>
+              <button onclick="setTextAlign('center')" class="p-1.5 hover:bg-gray-800 text-gray-400 rounded transition" title="Align Center"><i data-lucide="align-center" class="w-3.5 h-3.5"></i></button>
+              <button onclick="setTextAlign('right')" class="p-1.5 hover:bg-gray-800 text-gray-400 rounded transition" title="Align Right"><i data-lucide="align-right" class="w-3.5 h-3.5"></i></button>
+            </div>
+            
+            <div class="flex bg-gray-950 rounded-lg p-0.5 border border-gray-800">
+              <button id="btnBold" onclick="toggleTextBold()" class="p-1.5 hover:bg-gray-800 text-gray-400 rounded transition" title="Bold"><i data-lucide="bold" class="w-3.5 h-3.5"></i></button>
+              <button id="btnItalic" onclick="toggleTextItalic()" class="p-1.5 hover:bg-gray-800 text-gray-400 rounded transition" title="Italic"><i data-lucide="italic" class="w-3.5 h-3.5"></i></button>
+              <button id="btnUnderline" onclick="toggleTextUnderline()" class="p-1.5 hover:bg-gray-800 text-gray-400 rounded transition" title="Underline"><i data-lucide="underline" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Typography spacing & line height -->
+        <div class="p-4 space-y-3">
+          <div>
+            <div class="flex justify-between text-[10px] text-gray-400 mb-1">
+              <span>Letter Spacing (Char Spacing)</span>
+              <span id="valLetterSpacing" class="font-mono text-brand-400">0</span>
+            </div>
+            <input type="range" id="inputLetterSpacing" min="-100" max="500" value="0" class="w-full accent-brand-500">
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[10px] text-gray-400 mb-1">
+              <span>Line Height</span>
+              <span id="valLineHeight" class="font-mono text-brand-400">1.15</span>
+            </div>
+            <input type="range" id="inputLineHeight" min="0.5" max="3" step="0.05" value="1.15" class="w-full accent-brand-500">
+          </div>
+        </div>
+
+        <!-- Typography Effects & Shadow -->
+        <div class="p-4 space-y-3">
+          <label class="text-[11px] text-gray-400 font-black tracking-wider uppercase block">Shadow / Neon Depth</label>
+          
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-gray-400">Apply Neon Glow Drop</span>
+            <input type="checkbox" id="checkGlowEffect" class="w-4 h-4 accent-brand-500">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[9px] text-gray-500 block">Glow Color</label>
+              <input type="color" id="textShadowColor" value="#0284c7" class="w-full h-8 bg-gray-950 border border-gray-800 rounded p-0.5 cursor-pointer">
+            </div>
+            <div>
+              <label class="text-[9px] text-gray-500 block">Blur Radius</label>
+              <input type="number" id="textShadowBlur" min="0" max="50" value="5" class="w-full bg-gray-950 border border-gray-800 rounded px-2 py-1 text-xs text-white">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- IMAGE CONTROL PANEL (WITH AI EDGE REMOVER AND RESOLUTION UPSCALER) -->
+      <div id="panelImageSettings" class="hidden flex flex-col divide-y divide-gray-800">
+        <!-- Image info header -->
+        <div class="p-4">
+          <div class="flex items-center justify-between mb-3 text-brand-400">
+            <span class="text-xs font-black tracking-widest uppercase">Image Properties</span>
+            <span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-extrabold">Selected</span>
+          </div>
+
+          <!-- Flip Controls and Basic Adjustments -->
+          <div class="flex items-center gap-2">
+            <button onclick="flipImage('X')" class="flex-1 py-1.5 bg-gray-950 hover:bg-gray-800 border border-gray-800 text-xs text-gray-300 rounded-lg transition flex items-center justify-center gap-1">
+              <i data-lucide="flip-horizontal" class="w-3.5 h-3.5"></i> Flip Horizontal
+            </button>
+            <button onclick="flipImage('Y')" class="flex-1 py-1.5 bg-gray-950 hover:bg-gray-800 border border-gray-800 text-xs text-gray-300 rounded-lg transition flex items-center justify-center gap-1">
+              <i data-lucide="flip-vertical" class="w-3.5 h-3.5"></i> Flip Vertical
+            </button>
+          </div>
+        </div>
+
+        <!-- Opacity Slider -->
+        <div class="p-4">
+          <div class="flex justify-between text-[10px] text-gray-400 mb-1">
+            <span>Opacity Level</span>
+            <span id="imageOpacityVal" class="font-mono text-brand-400">100%</span>
+          </div>
+          <input type="range" id="inputImageOpacity" min="0" max="1" step="0.05" value="1" class="w-full accent-brand-500">
+        </div>
+
+        <!-- SMART AI RESOLUTION ENHANCER -->
+        <div class="p-4 bg-brand-950/20">
+          <div class="flex items-center gap-1.5 text-brand-400 mb-1">
+            <i data-lucide="zap" class="w-4 h-4"></i>
+            <span class="text-xs font-black tracking-wider uppercase">AI Image Enhancer</span>
+          </div>
+          <p class="text-[10px] text-gray-400 mb-3">Reduces pixelation and artifacts automatically by executing localized sharpening matrices.</p>
+          
+          <button onclick="runSmartImageEnhancement()" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition shadow-md shadow-brand-500/10">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Enhance & Sharpen Details</span>
+          </button>
+        </div>
+
+        <!-- SMART BACKDROP / GREEN SCREEN CHROMAKEY REMOVER -->
+        <div class="p-4 bg-purple-950/20">
+          <div class="flex items-center gap-1.5 text-purple-400 mb-1">
+            <i data-lucide="scissors" class="w-4 h-4"></i>
+            <span class="text-xs font-black tracking-wider uppercase">Instant Background Remover</span>
+          </div>
+          <p class="text-[10px] text-gray-400 mb-3">Isolate standard backdrop colors, green screens, or plain white backgrounds dynamically from any graphics.</p>
+          
+          <!-- Chroma Color Threshold and selection -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-[10px] text-gray-400">Target Isolation Color:</label>
+              <div class="flex items-center gap-1">
+                <input type="color" id="bgRemovalColor" value="#ffffff" class="w-7 h-7 bg-transparent border-0 cursor-pointer">
+                <span class="text-[10px] text-gray-500 font-mono">Hex Code</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[10px] text-gray-400 mb-1">
+                <span>Color Tolerance Matcher</span>
+                <span id="toleranceVal" class="text-purple-400 font-bold">50</span>
+              </div>
+              <input type="range" id="bgRemovalTolerance" min="5" max="150" value="50" class="w-full accent-purple-500">
+            </div>
+
+            <button onclick="runBackgroundRemoval()" class="w-full bg-purple-700 hover:bg-purple-600 text-white font-bold text-xs py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition shadow-md shadow-purple-500/10">
+              <i data-lucide="wand-2" class="w-4 h-4"></i>
+              <span>Isolate & Remove Background</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LAYER MANAGEMENT LIST -->
+      <div class="p-4 border-t border-gray-800 mt-auto">
+        <div class="flex items-center justify-between mb-3 text-brand-400">
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="layers-3" class="w-4 h-4"></i>
+            <h2 class="text-xs font-black tracking-widest uppercase">Layer Management</h2>
+          </div>
+          <span class="text-[10px] text-gray-500 font-bold" id="txtLayersCount">0 Active</span>
+        </div>
+
+        <!-- Layer Actions Trigger Grid -->
+        <div class="grid grid-cols-4 gap-1.5 mb-3">
+          <button onclick="modifyLayerOrder('forward')" class="p-2 bg-gray-950 hover:bg-gray-800 border border-gray-800 rounded text-gray-300 hover:text-white transition flex flex-col items-center justify-center gap-1" title="Bring Forward">
+            <i data-lucide="chevron-up" class="w-4 h-4"></i>
+          </button>
+          <button onclick="modifyLayerOrder('backward')" class="p-2 bg-gray-950 hover:bg-gray-800 border border-gray-800 rounded text-gray-300 hover:text-white transition flex flex-col items-center justify-center gap-1" title="Send Backward">
+            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+          </button>
+          <button onclick="duplicateActiveObject()" class="p-2 bg-gray-950 hover:bg-gray-800 border border-gray-800 rounded text-gray-300 hover:text-white transition flex flex-col items-center justify-center gap-1" title="Duplicate Layer">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+          <button onclick="deleteActiveObject()" class="p-2 bg-rose-950/40 hover:bg-rose-900 border border-rose-900/50 rounded text-rose-300 hover:text-white transition flex flex-col items-center justify-center gap-1" title="Delete Layer">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+        
+        <!-- Helpful instructions of keys -->
+        <p class="text-[9px] text-gray-500 text-center uppercase tracking-wider">Use <kbd class="bg-gray-950 text-gray-400 px-1 rounded">Delete</kbd> or <kbd class="bg-gray-950 text-gray-400 px-1 rounded">Ctrl+D</kbd> keys in workspace.</p>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- HIDDEN UPLOADER ACTION TRIGGER -->
+  <input type="file" id="projectUploadInput" accept=".json" class="hidden">
+
+  <!-- NOTIFICATION TOAST POPUP (DYNAMIC) -->
+  <div id="toastNotification" class="hidden fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-900 border border-gray-700 text-white px-5 py-3 rounded-xl shadow-2xl z-50 flex items-center gap-3 max-w-md toast">
+    <div id="toastIconContainer" class="p-1.5 bg-brand-500 text-white rounded-lg">
+      <i data-lucide="check" class="w-5 h-5"></i>
+    </div>
+    <div class="flex-1">
+      <p id="toastTitleText" class="text-xs font-extrabold text-white">Project Updated Successfully</p>
+      <p id="toastBodyText" class="text-[10px] text-gray-400 mt-0.5">Tiling matrix adjusted to the new canvas size.</p>
+    </div>
+  </div>
+
+  <!-- INTRODUCTORY / ASSEMBLY USER GUIDE MODAL -->
+  <div id="assemblyModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-gray-900 border border-gray-800 max-w-lg w-full rounded-2xl overflow-hidden shadow-2xl">
+      <div class="bg-brand-600 px-6 py-4 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+          <h3 class="font-extrabold text-sm tracking-wide uppercase">Assembly Guide & PDF Specs</h3>
+        </div>
+        <button onclick="toggleModal('assemblyModal', false)" class="text-white hover:text-brand-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 space-y-4 text-xs text-gray-300">
+        <p class="leading-relaxed">TARPapel Creator Pro is designed specifically for desktop publishing printers. It converts huge virtual tarpaulin layouts into standard printable office sheets (A4, Letter, Long) automatically.</p>
+        
+        <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 space-y-2">
+          <h4 class="font-black text-brand-400 tracking-wider text-[10px] uppercase">HOW ASSEMBLY WORKS:</h4>
+          <ol class="list-decimal list-inside space-y-1.5 text-gray-400 text-[11px]">
+            <li>Select your final tarpaulin size (e.g., 3x4 feet) and paper source.</li>
+            <li>Customize background colors, upload images, and write high impact text.</li>
+            <li>Click <strong>"PRINT / EXPORT"</strong> to generate a multi-page tiled PDF document.</li>
+            <li>Each printable sheet automatically contains <strong>numbered grid indexes</strong> (e.g. Page 1, 2, 3...) and a <strong>dotted trim overlapping margin zone</strong>.</li>
+            <li>Trim the excess borders where indicated, line up matching sections, and glue/tape them together safely!</li>
+          </ol>
+        </div>
+
+        <p class="text-[10px] text-gray-500">Note: All rendering runs securely in your local browser sandbox to guarantee high-performance layout production at full 300 DPI layout bounds.</p>
+      </div>
+      <div class="p-4 bg-gray-950/50 border-t border-gray-800 text-right">
+        <button onclick="toggleModal('assemblyModal', false)" class="bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs px-5 py-2 rounded-lg transition">
+          Got It, Start Designing!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPLICATION LOGIC CODE -->
+  <script>
+    // --- STATE INITIALIZATION & CONSTANTS ---
+    const APP_ID = 'tarpapel-creator-pro';
+    
+    // Physical specs (inches) for target paper sizes
+    const PAPER_SPECS = {
+      Letter: { width: 8.5, height: 11.0 },
+      Legal: { width: 8.5, height: 14.0 },
+      A4: { width: 8.27, height: 11.69 }
+    };
+
+    let canvas;
+    let canvasWidthInches = 36;  // Target width in physical inches (e.g., 3ft * 12 = 36)
+    let canvasHeightInches = 48; // Target height in physical inches (e.g., 4ft * 12 = 48)
+    let isShowingGrid = true;
+    let undoStack = [];
+    let redoStack = [];
+    let isHistoryLocked = false;
+
+    // --- INITIAL ONLOAD BOOTSTRAPPING ---
+    window.onload = function() {
+      lucide.createIcons();
+      initializeCanvas();
+      setupEventListeners();
+      updateTilingMatrix();
+      
+      // Auto-save history frame
+      saveHistoryState();
+      
+      // Open modal tutorial to users
+      setTimeout(() => {
+        toggleModal('assemblyModal', true);
+      }, 500);
+
+      // Setup drag and drop of local image files onto the main canvas container
+      const parentNode = document.getElementById('canvasParent');
+      parentNode.addEventListener('dragover', (e) => e.preventDefault());
+      parentNode.addEventListener('drop', handleFileDropOnCanvas);
+    };
+
+    // --- CANVAS CONFIGURATION & SETUP ---
+    function initializeCanvas() {
+      const container = document.getElementById('canvasParent');
+      // Create Fabric target
+      canvas = new fabric.Canvas('tarpCanvas', {
+        backgroundColor: '#111827', // Neutral modern canvas workspace backdrop
+        preserveObjectStacking: true,
+        selectionColor: 'rgba(2, 132, 199, 0.15)',
+        selectionBorderColor: '#0284c7',
+        selectionLineWidth: 1.5
+      });
+
+      // Synchronize dimensions dynamically
+      adjustTargetCanvasDimensions();
+
+      // Custom Corner controls stylings for professional UX feel (Canva look)
+      fabric.Object.prototype.transparentCorners = false;
+      fabric.Object.prototype.cornerColor = '#0284c7';
+      fabric.Object.prototype.cornerStyle = 'circle';
+      fabric.Object.prototype.cornerSize = 10;
+      fabric.Object.prototype.borderColor = '#0284c7';
+      fabric.Object.prototype.borderScaleFactor = 1.5;
+
+      // Event listener for item selection & manipulation
+      canvas.on('selection:created', onObjectSelected);
+      canvas.on('selection:updated', onObjectSelected);
+      canvas.on('selection:cleared', onObjectCleared);
+      canvas.on('object:modified', saveHistoryState);
+      canvas.on('object:added', () => updateLayersCount());
+      canvas.on('object:removed', () => updateLayersCount());
+    }
+
+    // --- DYNAMIC MEASUREMENT CONVERSION ---
+    function adjustTargetCanvasDimensions() {
+      // Determine size presets configured
+      const presetVal = document.getElementById('selectTarpPreset').value;
+      let targetWFeet = 3;
+      let targetHFeet = 4;
+
+      if (presetVal === 'custom') {
+        targetWFeet = parseFloat(document.getElementById('customTarpWidth').value) || 3;
+        targetHFeet = parseFloat(document.getElementById('customTarpHeight').value) || 4;
+      } else {
+        const parts = presetVal.split('x');
+        targetWFeet = parseFloat(parts[0]); // e.g. "3x4" means 3ft width, 4ft height
+        targetHFeet = parseFloat(parts[1]);
+      }
+
+      // Convert feet to inches
+      canvasWidthInches = targetWFeet * 12;
+      canvasHeightInches = targetHFeet * 12;
+
+      // Document diagnostics
+      document.getElementById('diagTarpSize').textContent = `${targetWFeet.toFixed(1)} x ${targetHFeet.toFixed(1)} ft`;
+      document.getElementById('realDimW').textContent = targetWFeet;
+      document.getElementById('realDimH').textContent = targetHFeet;
+
+      // Scale down canvas safely inside viewport screen bounds
+      const parent = document.getElementById('canvasParent');
+      const maxW = parent.clientWidth - 80;
+      const maxH = parent.clientHeight - 80;
+
+      // Maintain aspect ratio
+      const aspectRatio = canvasWidthInches / canvasHeightInches;
+      let targetDisplayW = maxW;
+      let targetDisplayH = maxW / aspectRatio;
+
+      if (targetDisplayH > maxH) {
+        targetDisplayH = maxH;
+        targetDisplayW = maxH * aspectRatio;
+      }
+
+      // Re-initialize fabric viewport size settings
+      canvas.setWidth(targetDisplayW);
+      canvas.setHeight(targetDisplayH);
+
+      // Adjust scales of internal background elements
+      canvas.renderAll();
+    }
+
+    // --- TILING GRID OVERLAP ENGINE ---
+    function updateTilingMatrix() {
+      adjustTargetCanvasDimensions();
+
+      const paperType = document.getElementById('selectPaperType').value;
+      const isPortrait = document.getElementById('selectPaperOrientation').value === 'portrait';
+      const spec = PAPER_SPECS[paperType];
+      
+      const pW = isPortrait ? spec.width : spec.height;
+      const pH = isPortrait ? spec.height : spec.width;
+
+      const overlapInches = parseFloat(document.getElementById('inputOverlap').value);
+
+      // Calculate sheet count requirements
+      // Sheet counts = total physical length divided by (Paper size minus the overlap gap)
+      const effectiveW = pW - overlapInches;
+      const effectiveH = pH - overlapInches;
+
+      const columnsCount = Math.ceil(canvasWidthInches / effectiveW);
+      const rowsCount = Math.ceil(canvasHeightInches / effectiveH);
+      const totalSheets = columnsCount * rowsCount;
+
+      // Update UI Diagnostics info
+      document.getElementById('diagPaperSize').textContent = `${paperType} (${isPortrait ? 'Portrait' : 'Landscape'})`;
+      document.getElementById('diagTotalSheets').textContent = `${totalSheets} Pages`;
+      document.getElementById('infoPaperSheetCount').textContent = `${totalSheets} Sheets`;
+      document.getElementById('infoPaperSizeText').textContent = paperType;
+
+      // Build Matrix Preview icons at bottom plan layout
+      const matrixContainer = document.getElementById('tileMatrixGrid');
+      matrixContainer.innerHTML = '';
+      
+      // Adaptively style columns matching aspect
+      matrixContainer.style.display = 'grid';
+      matrixContainer.style.gridTemplateColumns = `repeat(${columnsCount}, minmax(0, 1fr))`;
+
+      for (let r = 0; r < rowsCount; r++) {
+        for (let c = 0; c < columnsCount; c++) {
+          const tile = document.createElement('div');
+          tile.className = 'w-5 h-6 bg-brand-500/20 border border-brand-500/60 rounded flex items-center justify-center text-[8px] font-black text-brand-300';
+          tile.textContent = `${r+1}-${c+1}`;
+          matrixContainer.appendChild(tile);
+        }
+      }
+
+      // Draw virtual guides on top of Fabric.js canvas to represent sheets boundaries
+      drawTiledMarginsOverlays(columnsCount, rowsCount, pW, pH, overlapInches);
+    }
+
+    // --- RENDER DOTTED CUTTING BOUNDARIES ON LIVE CANVAS ---
+    function drawTiledMarginsOverlays(cols, rows, paperW, paperH, overlap) {
+      // Find current overlay grids & strip them prior to drawing new ones
+      const existingOverlays = canvas.getObjects().filter(obj => obj.id === 'tile-grid-overlay');
+      existingOverlays.forEach(item => canvas.remove(item));
+
+      if (!isShowingGrid) {
+        canvas.renderAll();
+        return;
+      }
+
+      const stepW = canvas.getWidth() / cols;
+      const stepH = canvas.getHeight() / rows;
+
+      // Draw rows bounds lines
+      for (let i = 1; i < cols; i++) {
+        const lineX = i * stepW;
+        const gridLine = new fabric.Line([lineX, 0, lineX, canvas.getHeight()], {
+          stroke: 'rgba(156, 163, 175, 0.45)',
+          strokeWidth: 1.5,
+          strokeDashArray: [5, 5],
+          selectable: false,
+          evented: false,
+          id: 'tile-grid-overlay'
+        });
+        canvas.add(gridLine);
+      }
+
+      for (let j = 1; j < rows; j++) {
+        const lineY = j * stepH;
+        const gridLine = new fabric.Line([0, lineY, canvas.getWidth(), lineY], {
+          stroke: 'rgba(156, 163, 175, 0.45)',
+          strokeWidth: 1.5,
+          strokeDashArray: [5, 5],
+          selectable: false,
+          evented: false,
+          id: 'tile-grid-overlay'
+        });
+        canvas.add(gridLine);
+      }
+
+      // Draw safety zone boundaries
+      canvas.renderAll();
+    }
+
+    // --- EVENT ALIGNMENT HANDLERS ---
+    function setupEventListeners() {
+      // Setup tarp preset listeners
+      document.getElementById('selectTarpPreset').addEventListener('change', (e) => {
+        const isCustom = e.target.value === 'custom';
+        document.getElementById('customSizeContainer').style.display = isCustom ? 'grid' : 'none';
+        updateTilingMatrix();
+        saveHistoryState();
+      });
+
+      document.getElementById('customTarpWidth').addEventListener('input', () => { updateTilingMatrix(); saveHistoryState(); });
+      document.getElementById('customTarpHeight').addEventListener('input', () => { updateTilingMatrix(); saveHistoryState(); });
+      
+      document.getElementById('selectPaperType').addEventListener('change', updateTilingMatrix);
+      document.getElementById('selectPaperOrientation').addEventListener('change', updateTilingMatrix);
+      
+      document.getElementById('inputOverlap').addEventListener('input', (e) => {
+        document.getElementById('overlapDisplayVal').textContent = `${parseFloat(e.target.value).toFixed(1)} inch`;
+        updateTilingMatrix();
+      });
+
+      // Canvas Base Background color
+      document.getElementById('canvasBgColor').addEventListener('input', (e) => {
+        canvas.setBackgroundColor(e.target.value, () => {
+          canvas.renderAll();
+          document.getElementById('canvasBgColorHex').textContent = e.target.value;
+          saveHistoryState();
+        });
+      });
+
+      // Zoom Controls
+      let scaleFactor = 1.0;
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        scaleFactor += 0.1;
+        applyZoom(scaleFactor);
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        if (scaleFactor > 0.4) {
+          scaleFactor -= 0.1;
+          applyZoom(scaleFactor);
+        }
+      });
+      document.getElementById('btnResetZoom').addEventListener('click', () => {
+        scaleFactor = 1.0;
+        applyZoom(scaleFactor);
+      });
+
+      // Toggle grid line indicators
+      document.getElementById('btnToggleGrid').addEventListener('click', (e) => {
+        isShowingGrid = !isShowingGrid;
+        const textSpan = e.currentTarget.querySelector('span');
+        
+        if (isShowingGrid) {
+          e.currentTarget.className = "flex items-center gap-1.5 px-3 py-1 bg-brand-600 text-white rounded-md text-xs font-semibold hover:bg-brand-500 transition shadow";
+          textSpan.textContent = "Hide Sheet Boundaries";
+          e.currentTarget.innerHTML = '<i data-lucide="eye" class="w-3.5 h-3.5"></i> <span>Hide Sheet Boundaries</span>';
+        } else {
+          e.currentTarget.className = "flex items-center gap-1.5 px-3 py-1 bg-gray-800 text-gray-300 rounded-md text-xs font-semibold hover:bg-gray-700 transition shadow";
+          textSpan.textContent = "Show Sheet Boundaries";
+          e.currentTarget.innerHTML = '<i data-lucide="eye-off" class="w-3.5 h-3.5"></i> <span>Show Sheet Boundaries</span>';
+        }
+        lucide.createIcons();
+        updateTilingMatrix();
+      });
+
+      // Upload local image files directly
+      document.getElementById('imageInput').addEventListener('change', handleUploadedImage);
+
+      // Custom font file uploader
+      document.getElementById('fontUploadInput').addEventListener('change', handleFontUpload);
+
+      // Add simple blank textbox
+      document.getElementById('btnAddText').addEventListener('click', () => {
+        const textObj = new fabric.IText('Double Click to Edit Text', {
+          left: canvas.getWidth() / 4,
+          top: canvas.getHeight() / 3,
+          fontFamily: 'Inter',
+          fill: '#ffffff',
+          fontSize: 32,
+          strokeWidth: 0,
+          textAlign: 'center',
+          cornerSize: 8,
+          transparentCorners: false
+        });
+        canvas.add(textObj);
+        canvas.setActiveObject(textObj);
+        canvas.renderAll();
+        saveHistoryState();
+      });
+
+      // Toggle Theme Switcher (Dark / Light)
+      document.getElementById('toggleTheme').addEventListener('click', () => {
+        const root = document.documentElement;
+        const icon = document.getElementById('themeIcon');
+        if (root.classList.contains('dark')) {
+          root.classList.remove('dark');
+          root.classList.add('light');
+          icon.setAttribute('data-lucide', 'moon');
+        } else {
+          root.classList.remove('light');
+          root.classList.add('dark');
+          icon.setAttribute('data-lucide', 'sun');
+        }
+        lucide.createIcons();
+      });
+
+      // Text Input listener inside dynamic controller panels
+      document.getElementById('txtValInput').addEventListener('input', (e) => {
+        const active = canvas.getActiveObject();
+        if (active && (active.type === 'i-text' || active.type === 'text')) {
+          active.set('text', e.target.value);
+          canvas.renderAll();
+        }
+      });
+
+      // Font Family selection handler
+      document.getElementById('textFontFamily').addEventListener('change', (e) => {
+        const active = canvas.getActiveObject();
+        if (active) {
+          active.set('fontFamily', e.target.value);
+          canvas.renderAll();
+          saveHistoryState();
+        }
+      });
+
+      // Font size value handler
+      document.getElementById('textFontSize').addEventListener('input', (e) => {
+        const active = canvas.getActiveObject();
+        if (active) {
+          active.set('fontSize', parseInt(e.target.value) || 12);
+          canvas.renderAll();
+        }
+      });
+
+      // Color picker fills
+      document.getElementById('textColor').addEventListener('input', (e) => {
+        const active = canvas.getActiveObject();
+        if (active) {
+          active.set('fill', e.target.value);
+          document.getElementById('textColorHex').textContent = e.target.value;
+          canvas.renderAll();
+        }
+      });
+
+      // Outline size and color picker handlers
+      document.getElementById('textStrokeColor').addEventListener('input', (e) => {
+        const active = canvas.getActiveObject();
+        if (active) {
+          active.set('stroke', e.target.value);
+          canvas.renderAll();
+        }
+      });
+      document.getElementById('textStrokeWidth').addEventListener('input', (e) => {
+        const active = canvas.getActiveObject();
+        if (active) {
+          active.set('strokeWidth', parseFloat(e.target.value) || 0);
+          canvas.renderAll();
+        }
+      });
+
+      // Opacity adjustments
+      document.getElementById('inputLetterSpacing').addEventListener('input', (e) => {
+        const active = canvas.getActiveObject();
+        if (active) {
+          active.set('charSpacing', parseInt(e.target.value) || 0);
+          document.getElementById('valLetterSpacing').textContent = e.target.value;
+          canvas.renderAll();
+        }
+      });
+
+      document.getElementById('inputLineHeight').addEventListener('input', (e) => {
+        const active = canvas.getActiveObject();
+        if (active) {
+          active.set('lineHeight', parseFloat(e.target.value) || 1);
+          document.getElementById('valLineHeight').textContent = e.target.value;
+          canvas.renderAll();
+        }
+      });
+
+      document.getElementById('inputImageOpacity').addEventListener('input', (e) => {
+        const active = canvas.getActiveObject();
+        if (active) {
+          active.set('opacity', parseFloat(e.target.value));
+          document.getElementById('imageOpacityVal').textContent = `${Math.round(e.target.value * 100)}%`;
+          canvas.renderAll();
+        }
+      });
+
+      // Glow shadow and neon logic updates
+      document.getElementById('checkGlowEffect').addEventListener('change', updateActiveShadowEffect);
+      document.getElementById('textShadowColor').addEventListener('input', updateActiveShadowEffect);
+      document.getElementById('textShadowBlur').addEventListener('input', updateActiveShadowEffect);
+
+      // Keyboard listener helpers
+      window.addEventListener('keydown', handleGlobalKeyEvents);
+
+      // Save Project / Load project listeners
+      document.getElementById('projectUploadInput').addEventListener('change', processLoadJSON);
+
+      // Setup Export Menu Toggle Trigger
+      const exportBtn = document.getElementById('btnExportMenu');
+      const exportDrop = document.getElementById('exportDropdown');
+      exportBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exportDrop.classList.toggle('hidden');
+      });
+      document.addEventListener('click', () => {
+        exportDrop.classList.add('hidden');
+      });
+
+      // Undo / Redo Click actions
+      document.getElementById('btnUndo').addEventListener('click', triggerUndo);
+      document.getElementById('btnRedo').addEventListener('click', triggerRedo);
+    }
+
+    // --- RECTIFY AND TRACK ZOOM ---
+    function applyZoom(zoomScale) {
+      const container = document.getElementById('canvasParent');
+      const targetDiv = container.querySelector('.relative');
+      targetDiv.style.transform = `scale(${zoomScale})`;
+      targetDiv.style.transformOrigin = 'center center';
+      document.getElementById('txtZoomLevel').textContent = `${Math.round(zoomScale * 100)}%`;
+    }
+
+    // --- GLOBAL ACTIONS: UN-REDO HISTORY CONTROL STACK ---
+    function saveHistoryState() {
+      if (isHistoryLocked) return;
+      
+      // Clean target tiles grids before capturing json layout snapshot
+      const existingOverlays = canvas.getObjects().filter(obj => obj.id === 'tile-grid-overlay');
+      existingOverlays.forEach(item => canvas.remove(item));
+
+      const snapshot = JSON.stringify(canvas.toJSON());
+      
+      // Re-draw grid tiles after capturing state
+      updateTilingMatrix();
+
+      // Push to history
+      undoStack.push(snapshot);
+      if (undoStack.length > 30) undoStack.shift(); // Keep standard cap
+      redoStack = []; // Clean redo line after active new inputs
+    }
+
+    function triggerUndo() {
+      if (undoStack.length <= 1) {
+        showToast("No further states", "Beginning of design timeline reached", "info");
+        return;
+      }
+      isHistoryLocked = true;
+      const current = undoStack.pop();
+      redoStack.push(current);
+
+      const targetState = undoStack[undoStack.length - 1];
+      canvas.loadFromJSON(targetState, () => {
+        updateTilingMatrix();
+        canvas.renderAll();
+        isHistoryLocked = false;
+        showToast("Undo Successful", "Rolled back to previous action", "check");
+      });
+    }
+
+    function triggerRedo() {
+      if (redoStack.length === 0) {
+        showToast("Cannot Redo", "Already at the latest action", "info");
+        return;
+      }
+      isHistoryLocked = true;
+      const nextState = redoStack.pop();
+      undoStack.push(nextState);
+
+      canvas.loadFromJSON(nextState, () => {
+        updateTilingMatrix();
+        canvas.renderAll();
+        isHistoryLocked = false;
+        showToast("Redo Successful", "Forward changes restored", "check");
+      });
+    }
+
+    // --- HANDLES COMPONENT PROPERTY PANEL FOCUSING ---
+    function onObjectSelected(e) {
+      const activeObj = e.selected[0];
+      if (!activeObj) return;
+
+      // Hide all panels
+      document.getElementById('panelNoSelection').classList.add('hidden');
+      document.getElementById('panelTextSettings').classList.add('hidden');
+      document.getElementById('panelImageSettings').classList.add('hidden');
+
+      if (activeObj.type === 'i-text' || activeObj.type === 'text') {
+        // Unhide Typography parameters
+        document.getElementById('panelTextSettings').classList.remove('hidden');
+        document.getElementById('txtValInput').value = activeObj.text;
+        document.getElementById('textFontFamily').value = activeObj.fontFamily || 'Inter';
+        document.getElementById('textFontSize').value = activeObj.fontSize;
+        document.getElementById('textColorHex').textContent = activeObj.fill;
+        document.getElementById('textColor').value = activeObj.fill.startsWith('#') ? activeObj.fill : '#ffffff';
+        document.getElementById('textStrokeWidth').value = activeObj.strokeWidth || 0;
+        document.getElementById('textStrokeColor').value = activeObj.stroke || '#000000';
+        document.getElementById('inputLetterSpacing').value = activeObj.charSpacing || 0;
+        document.getElementById('valLetterSpacing').textContent = activeObj.charSpacing || 0;
+        document.getElementById('inputLineHeight').value = activeObj.lineHeight || 1.15;
+        document.getElementById('valLineHeight').textContent = activeObj.lineHeight || 1.15;
+
+        // Populate shadows/neon values
+        if (activeObj.shadow) {
+          document.getElementById('checkGlowEffect').checked = true;
+          document.getElementById('textShadowColor').value = activeObj.shadow.color || '#0284c7';
+          document.getElementById('textShadowBlur').value = activeObj.shadow.blur || 5;
+        } else {
+          document.getElementById('checkGlowEffect').checked = false;
+        }
+      } 
+      else if (activeObj.type === 'image') {
+        // Unhide image panel
+        document.getElementById('panelImageSettings').classList.remove('hidden');
+        document.getElementById('inputImageOpacity').value = activeObj.opacity || 1.0;
+        document.getElementById('imageOpacityVal').textContent = `${Math.round((activeObj.opacity || 1.0) * 100)}%`;
+      }
+    }
+
+    function onObjectCleared() {
+      document.getElementById('panelNoSelection').classList.remove('hidden');
+      document.getElementById('panelTextSettings').classList.add('hidden');
+      document.getElementById('panelImageSettings').classList.add('hidden');
+    }
+
+    function updateLayersCount() {
+      const count = canvas.getObjects().filter(o => o.id !== 'tile-grid-overlay').length;
+      document.getElementById('txtLayersCount').textContent = `${count} Active`;
+    }
+
+    // --- KEYBOARD INTERRUPTS AND SHORTCUTS ---
+    function handleGlobalKeyEvents(e) {
+      // Check if target is inside an inputs/textarea form to avoid deleting contents
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+      const active = canvas.getActiveObject();
+      if (!active) return;
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        deleteActiveObject();
+      }
+      else if (e.key === 'd' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        duplicateActiveObject();
+      }
+      else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        triggerUndo();
+      }
+      else if (e.key === 'y' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        triggerRedo();
+      }
+    }
+
+    // --- LAYER ACTIONS IMPLEMENTATIONS ---
+    function deleteActiveObject() {
+      const active = canvas.getActiveObject();
+      if (active) {
+        // Handle selection groups
+        if (active.type === 'activeSelection') {
+          active.forEachObject(obj => canvas.remove(obj));
+          canvas.discardActiveObject();
+        } else {
+          canvas.remove(active);
+        }
+        canvas.renderAll();
+        saveHistoryState();
+        showToast("Layer Removed", "The active target object has been deleted", "trash-2");
+      }
+    }
+
+    function duplicateActiveObject() {
+      const active = canvas.getActiveObject();
+      if (!active) return;
+
+      active.clone((cloned) => {
+        canvas.discardActiveObject();
+        cloned.set({
+          left: cloned.left + 25,
+          top: cloned.top + 25,
+          evented: true,
+        });
+        if (cloned.type === 'activeSelection') {
+          cloned.canvas = canvas;
+          cloned.forEachObject((obj) => canvas.add(obj));
+          cloned.setCoords();
+        } else {
+          canvas.add(cloned);
+        }
+        canvas.setActiveObject(cloned);
+        canvas.renderAll();
+        saveHistoryState();
+        showToast("Layer Cloned", "Created identical layout element duplicate", "copy");
+      });
+    }
+
+    function modifyLayerOrder(direction) {
+      const active = canvas.getActiveObject();
+      if (!active) return;
+
+      if (direction === 'forward') {
+        canvas.bringForward(active);
+      } else {
+        canvas.sendBackwards(active);
+      }
+      canvas.renderAll();
+      saveHistoryState();
+    }
+
+    // --- TYPOGRAPHY EFFECTS UTILITIES ---
+    function setTextAlign(alignment) {
+      const active = canvas.getActiveObject();
+      if (active && (active.type === 'i-text' || active.type === 'text')) {
+        active.set('textAlign', alignment);
+        canvas.renderAll();
+        saveHistoryState();
+      }
+    }
+
+    function toggleTextBold() {
+      const active = canvas.getActiveObject();
+      if (active) {
+        const isBold = active.get('fontWeight') === 'bold';
+        active.set('fontWeight', isBold ? 'normal' : 'bold');
+        canvas.renderAll();
+        saveHistoryState();
+      }
+    }
+
+    function toggleTextItalic() {
+      const active = canvas.getActiveObject();
+      if (active) {
+        const isItalic = active.get('fontStyle') === 'italic';
+        active.set('fontStyle', isItalic ? 'normal' : 'italic');
+        canvas.renderAll();
+        saveHistoryState();
+      }
+    }
+
+    function toggleTextUnderline() {
+      const active = canvas.getActiveObject();
+      if (active) {
+        active.set('underline', !active.get('underline'));
+        canvas.renderAll();
+        saveHistoryState();
+      }
+    }
+
+    function updateActiveShadowEffect() {
+      const active = canvas.getActiveObject();
+      if (!active) return;
+
+      const isChecked = document.getElementById('checkGlowEffect').checked;
+      if (isChecked) {
+        const color = document.getElementById('textShadowColor').value;
+        const blur = parseInt(document.getElementById('textShadowBlur').value) || 5;
+
+        active.set('shadow', new fabric.Shadow({
+          color: color,
+          blur: blur,
+          offsetX: 0,
+          offsetY: 0
+        }));
+      } else {
+        active.set('shadow', null);
+      }
+      canvas.renderAll();
+    }
+
+    // --- CUSTOM FONT UPLOAD CONVERTER ---
+    function handleFontUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const fontName = file.name.split('.')[0].replace(/[^a-zA-Z0-9]/g, '_');
+      const reader = new FileReader();
+
+      showToast("Loading Font", `Installing custom font: ${file.name}...`, "font");
+
+      reader.onload = function(event) {
+        const fontDataUrl = event.target.result;
+        
+        // Define CSS styling injection
+        const newStyle = document.createElement('style');
+        newStyle.textContent = `
+          @font-face {
+            font-family: '${fontName}';
+            src: url('${fontDataUrl}');
+          }
+        `;
+        document.head.appendChild(newStyle);
+
+        // Register in FontFace API to prevent early canvas rendering issues
+        const fontFace = new FontFace(fontName, `url(${fontDataUrl})`);
+        fontFace.load().then((loadedFace) => {
+          document.fonts.add(loadedFace);
+
+          // Insert option inside Typography properties panel
+          const dropdown = document.getElementById('textFontFamily');
+          const option = document.createElement('option');
+          option.value = fontName;
+          option.textContent = `${file.name.split('.')[0]} (Uploaded)`;
+          option.style.fontFamily = fontName;
+          dropdown.insertBefore(option, dropdown.firstChild);
+          dropdown.value = fontName;
+
+          // Apply immediately to selected objects
+          const active = canvas.getActiveObject();
+          if (active) {
+            active.set('fontFamily', fontName);
+            canvas.renderAll();
+          }
+
+          showToast("Font Installed!", `Available now as: ${file.name.split('.')[0]}`, "check");
+        }).catch((err) => {
+          showToast("Font Error", "Failed to register custom font file structure.", "x");
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // --- INSTANT FLIP CONTROLS ---
+    function flipImage(direction) {
+      const active = canvas.getActiveObject();
+      if (active && active.type === 'image') {
+        if (direction === 'X') {
+          active.set('flipX', !active.get('flipX'));
+        } else {
+          active.set('flipY', !active.get('flipY'));
+        }
+        canvas.renderAll();
+        saveHistoryState();
+      }
+    }
+
+    // --- INSTANT CHROMAKEY REMOVER ENGINE ---
+    function runBackgroundRemoval() {
+      const active = canvas.getActiveObject();
+      if (!active || active.type !== 'image') {
+        showToast("Error", "Please select an image layer first.", "info");
+        return;
+      }
+
+      showToast("Isolating Subject", "Running custom chroma segmentation...", "wand-2");
+
+      const targetHex = document.getElementById('bgRemovalColor').value;
+      const tolerance = parseInt(document.getElementById('bgRemovalTolerance').value) || 50;
+
+      // Extract colors rgb
+      const rMatch = parseInt(targetHex.slice(1, 3), 16);
+      const gMatch = parseInt(targetHex.slice(3, 5), 16);
+      const bMatch = parseInt(targetHex.slice(5, 7), 16);
+
+      const originalElement = active._originalElement;
+      if (!originalElement) return;
+
+      const filterCanvas = document.createElement('canvas');
+      filterCanvas.width = originalElement.width;
+      filterCanvas.height = originalElement.height;
+      const ctx = filterCanvas.getContext('2d');
+      ctx.drawImage(originalElement, 0, 0);
+
+      const imgData = ctx.getImageData(0, 0, filterCanvas.width, filterCanvas.height);
+      const data = imgData.data;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i+1];
+        const b = data[i+2];
+
+        // Euclidean distance of colors matching bounds
+        const dist = Math.sqrt(
+          Math.pow(r - rMatch, 2) +
+          Math.pow(g - gMatch, 2) +
+          Math.pow(b - bMatch, 2)
+        );
+
+        if (dist < tolerance) {
+          data[i+3] = 0; // Transparent
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+
+      // Create new Fabric.js image with modifications
+      const processedImgUrl = filterCanvas.toDataURL();
+      fabric.Image.fromURL(processedImgUrl, (newImg) => {
+        newImg.set({
+          left: active.left,
+          top: active.top,
+          scaleX: active.scaleX,
+          scaleY: active.scaleY,
+          angle: active.angle,
+          opacity: active.opacity,
+          flipX: active.flipX,
+          flipY: active.flipY
+        });
+
+        canvas.remove(active);
+        canvas.add(newImg);
+        canvas.setActiveObject(newImg);
+        canvas.renderAll();
+        saveHistoryState();
+        showToast("Background Removed", "Isolation successfully processed", "check");
+      });
+    }
+
+    // --- SMART LOCAL SHARPENING & RESOLUTION ENHANCER ---
+    function runSmartImageEnhancement() {
+      const active = canvas.getActiveObject();
+      if (!active || active.type !== 'image') {
+        showToast("Error", "Please select an image layer first.", "info");
+        return;
+      }
+
+      showToast("AI Enhancer", "Calculating smart sharpening matrices...", "sparkles");
+
+      // Extract raw image canvas context data
+      const originalElement = active._originalElement;
+      if (!originalElement) return;
+
+      const enhancementCanvas = document.createElement('canvas');
+      enhancementCanvas.width = originalElement.width;
+      enhancementCanvas.height = originalElement.height;
+      const ctx = enhancementCanvas.getContext('2d');
+      ctx.drawImage(originalElement, 0, 0);
+
+      const imgData = ctx.getImageData(0, 0, enhancementCanvas.width, enhancementCanvas.height);
+      const sharpenedData = applySharpenConvolution(imgData, enhancementCanvas.width, enhancementCanvas.height);
+      ctx.putImageData(sharpenedData, 0, 0);
+
+      const enhancedImgUrl = enhancementCanvas.toDataURL();
+      fabric.Image.fromURL(enhancedImgUrl, (newEnhanced) => {
+        newEnhanced.set({
+          left: active.left,
+          top: active.top,
+          scaleX: active.scaleX,
+          scaleY: active.scaleY,
+          angle: active.angle,
+          opacity: active.opacity,
+          flipX: active.flipX,
+          flipY: active.flipY
+        });
+
+        canvas.remove(active);
+        canvas.add(newEnhanced);
+        canvas.setActiveObject(newEnhanced);
+        canvas.renderAll();
+        saveHistoryState();
+        showToast("Image Sharpened", "Resolution visual details enhanced successfully", "check");
+      });
+    }
+
+    function applySharpenConvolution(imageData, width, height) {
+      const weights = [
+         0, -1,  0,
+        -1,  5.5, -1,
+         0, -1,  0
+      ];
+      const side = Math.round(Math.sqrt(weights.length));
+      const halfSide = Math.floor(side / 2);
+      const src = imageData.data;
+      const output = document.createElement('canvas').getContext('2d').createImageData(width, height);
+      const dst = output.data;
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const sy = y;
+          const sx = x;
+          const dstOff = (y * width + x) * 4;
+          
+          let r = 0, g = 0, b = 0;
+          for (let cy = 0; cy < side; cy++) {
+            for (let cx = 0; cx < side; cx++) {
+              const scy = sy + cy - halfSide;
+              const scx = sx + cx - halfSide;
+              if (scy >= 0 && scy < height && scx >= 0 && scx < width) {
+                const srcOff = (scy * width + scx) * 4;
+                const wt = weights[cy * side + cx];
+                r += src[srcOff] * wt;
+                g += src[srcOff + 1] * wt;
+                b += src[srcOff + 2] * wt;
+              }
+            }
+          }
+          dst[dstOff] = Math.min(255, Math.max(0, r));
+          dst[dstOff + 1] = Math.min(255, Math.max(0, g));
+          dst[dstOff + 2] = Math.min(255, Math.max(0, b));
+          dst[dstOff + 3] = src[dstOff + 3]; // Preserve original Alpha
+        }
+      }
+      return output;
+    }
+
+    // --- LOCAL IMAGE FILES PARSERS ---
+    function handleUploadedImage(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        processAndInsertImageToCanvas(event.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleFileDropOnCanvas(e) {
+      e.preventDefault();
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          processAndInsertImageToCanvas(event.target.result);
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function processAndInsertImageToCanvas(dataUrl) {
+      fabric.Image.fromURL(dataUrl, (img) => {
+        const maxScale = Math.min(canvas.getWidth() / img.width, canvas.getHeight() / img.height) * 0.6;
+        img.set({
+          left: canvas.getWidth() / 4,
+          top: canvas.getHeight() / 4,
+          scaleX: maxScale,
+          scaleY: maxScale,
+          cornerSize: 10,
+          transparentCorners: false
+        });
+        canvas.add(img);
+        canvas.setActiveObject(img);
+        canvas.renderAll();
+        saveHistoryState();
+        showToast("Image Added", "Customize details or run background removal", "image");
+      });
+    }
+
+    // --- ARTISTIC GRAPHIC PRESETS GENERATORS ---
+    function insertSampleGraphic(type) {
+      let dataUrl = "";
+      
+      if (type === 'confetti') {
+        dataUrl = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+          <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100">
+            <rect x="10" y="20" width="8" height="15" fill="%23f43f5e" transform="rotate(45 10 20)"/>
+            <rect x="70" y="10" width="10" height="10" fill="%2306b6d4" transform="rotate(15 70 10)"/>
+            <rect x="40" y="50" width="6" height="12" fill="%23eab308" transform="rotate(80 40 50)"/>
+            <circle cx="85" cy="60" r="4" fill="%23a855f7"/>
+            <circle cx="20" cy="80" r="5" fill="%2310b981"/>
+            <path d="M50 20 L55 35 L40 25 Z" fill="%23f97316"/>
+          </svg>
+        `);
+      } 
+      else if (type === 'gold-stars') {
+        dataUrl = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+          <svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 24 24">
+            <path d="M12 .587l3.668 7.431 8.2 1.192-5.934 5.787 1.4 8.168L12 18.896l-7.334 3.857 1.4-8.168L.132 9.21l8.2-1.192z" fill="%23fbbf24"/>
+          </svg>
+        `);
+      }
+      else if (type === 'balloons') {
+        dataUrl = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+          <svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 150 150">
+            <path d="M 40,30 C 40,10 70,10 70,30 C 70,50 40,50 40,30" fill="%23ec4899" opacity="0.85"/>
+            <path d="M 55,50 L 55,80" stroke="%23cccccc" stroke-width="2"/>
+            <path d="M 80,40 C 80,20 110,20 110,40 C 110,60 80,60 80,40" fill="%233b82f6" opacity="0.85"/>
+            <path d="M 95,60 L 95,95" stroke="%23cccccc" stroke-width="2"/>
+          </svg>
+        `);
+      }
+
+      processAndInsertImageToCanvas(dataUrl);
+    }
+
+    // --- ARTISTIC TYPOGRAPHY PRESETS GENERATOR ---
+    function insertTextPreset(type) {
+      let styleProps = {};
+      
+      switch (type) {
+        case 'birthday':
+          styleProps = {
+            text: 'HAPPY\nBIRTHDAY',
+            fontFamily: 'Spicy Rice',
+            fontSize: 55,
+            fill: '#f59e0b',
+            stroke: '#78350f',
+            strokeWidth: 4,
+            textAlign: 'center',
+            lineHeight: 0.9,
+            charSpacing: 10
+          };
+          break;
+        case 'neon':
+          styleProps = {
+            text: 'DISCO REUNION',
+            fontFamily: 'Bebas Neue',
+            fontSize: 70,
+            fill: '#ffffff',
+            stroke: '#db2777',
+            strokeWidth: 2,
+            charSpacing: 30,
+            shadow: new fabric.Shadow({
+              color: '#f43f5e',
+              blur: 15,
+              offsetX: 0,
+              offsetY: 0
+            })
+          };
+          break;
+        case 'graduation':
+          styleProps = {
+            text: 'CONGRATULATIONS\nCLASS OF 2026',
+            fontFamily: 'Graduate',
+            fontSize: 34,
+            fill: '#ffffff',
+            stroke: '#1e3a8a',
+            strokeWidth: 3,
+            textAlign: 'center',
+            lineHeight: 1.15
+          };
+          break;
+        case 'elegant':
+          styleProps = {
+            text: 'Save The Date',
+            fontFamily: 'Cinzel',
+            fontSize: 45,
+            fill: '#d97706',
+            fontStyle: 'italic',
+            textAlign: 'center'
+          };
+          break;
+      }
+
+      const textElement = new fabric.IText(styleProps.text, {
+        left: canvas.getWidth() / 4,
+        top: canvas.getHeight() / 3,
+        ...styleProps,
+        cornerSize: 8,
+        transparentCorners: false
+      });
+
+      canvas.add(textElement);
+      canvas.setActiveObject(textElement);
+      canvas.renderAll();
+      saveHistoryState();
+      showToast("Artistic Text Inserted", "Configure gradients, spacing and shadows", "type");
+    }
+
+    // --- TOAST NOTIFICATION UTILITY ---
+    function showToast(title, body, iconName = "check") {
+      const toast = document.getElementById('toastNotification');
+      const titleNode = document.getElementById('toastTitleText');
+      const bodyNode = document.getElementById('toastBodyText');
+      const iconContainer = document.getElementById('toastIconContainer');
+
+      titleNode.textContent = title;
+      bodyNode.textContent = body;
+      
+      iconContainer.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5"></i>`;
+      lucide.createIcons();
+
+      toast.classList.remove('hidden');
+
+      if (window.toastTimeout) clearTimeout(window.toastTimeout);
+      window.toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 4000);
+    }
+
+    function toggleModal(id, open) {
+      document.getElementById(id).style.display = open ? 'flex' : 'none';
+    }
+
+    // --- FILE STORAGE EXPORTS & LOADERS ---
+    function triggerProjectDownload() {
+      const existingOverlays = canvas.getObjects().filter(obj => obj.id === 'tile-grid-overlay');
+      existingOverlays.forEach(item => canvas.remove(item));
+
+      const projectData = {
+        app: APP_ID,
+        version: "2.1",
+        tarpSizePreset: document.getElementById('selectTarpPreset').value,
+        customW: document.getElementById('customTarpWidth').value,
+        customH: document.getElementById('customTarpHeight').value,
+        paperType: document.getElementById('selectPaperType').value,
+        paperOrientation: document.getElementById('selectPaperOrientation').value,
+        overlap: document.getElementById('inputOverlap').value,
+        canvasJson: canvas.toJSON()
+      };
+
+      updateTilingMatrix();
+
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(projectData));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `tarpapel_project_${Date.now()}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+
+      showToast("Project Saved Successfully", "Your local tarp JSON project was downloaded", "download");
+    }
+
+    function triggerProjectUploadClick() {
+      document.getElementById('projectUploadInput').click();
+    }
+
+    function processLoadJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        try {
+          const parsed = JSON.parse(event.target.result);
+          if (parsed.app !== APP_ID) {
+            showToast("Invalid JSON", "This project is incompatible with TARPapel Creator Pro", "x");
+            return;
+          }
+
+          document.getElementById('selectTarpPreset').value = parsed.tarpSizePreset;
+          document.getElementById('customTarpWidth').value = parsed.customW;
+          document.getElementById('customTarpHeight').value = parsed.customH;
+          document.getElementById('selectPaperType').value = parsed.paperType;
+          document.getElementById('selectPaperOrientation').value = parsed.paperOrientation;
+          document.getElementById('inputOverlap').value = parsed.overlap;
+          document.getElementById('overlapDisplayVal').textContent = `${parseFloat(parsed.overlap).toFixed(1)} inch`;
+
+          if (parsed.tarpSizePreset === 'custom') {
+            document.getElementById('customSizeContainer').style.display = 'grid';
+          } else {
+            document.getElementById('customSizeContainer').style.display = 'none';
+          }
+
+          canvas.loadFromJSON(parsed.canvasJson, () => {
+            updateTilingMatrix();
+            canvas.renderAll();
+            saveHistoryState();
+            showToast("Project Loaded", "Fully restored previous configuration state", "check");
+          });
+        } catch (err) {
+          showToast("Error", "Corrupted project file detected.", "x");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // --- HIGH RESOLUTION 300 DPI MASTER POSTER EXPORT (PNG) ---
+    function exportToSinglePNG() {
+      const existingOverlays = canvas.getObjects().filter(obj => obj.id === 'tile-grid-overlay');
+      existingOverlays.forEach(item => canvas.remove(item));
+
+      const dataUrl = canvas.toDataURL({
+        format: 'png',
+        quality: 1.0,
+        multiplier: 3.0
+      });
+
+      updateTilingMatrix();
+
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataUrl);
+      downloadAnchor.setAttribute("download", `tarpapel_master_hq_${Date.now()}.png`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+
+      showToast("HD Export Ready", "High-Resolution Master Poster saved successfully", "image");
+    }
+
+    // --- MOST CRITICAL FEATURE: MATHEMATICALLY ACCURATE TILED PRINTING PDF EXPORT ---
+    function exportToTiledPDF() {
+      showToast("Generating PDF", "Calculating high-res vector tiles...", "printer");
+
+      // Temporarily strip guides out of the export to keep poster flawless
+      const existingOverlays = canvas.getObjects().filter(obj => obj.id === 'tile-grid-overlay');
+      existingOverlays.forEach(item => canvas.remove(item));
+
+      const { jsPDF } = window.jspdf;
+
+      const paperType = document.getElementById('selectPaperType').value;
+      const isPortrait = document.getElementById('selectPaperOrientation').value === 'portrait';
+      const spec = PAPER_SPECS[paperType];
+      
+      const pW = isPortrait ? spec.width : spec.height;
+      const pH = isPortrait ? spec.height : spec.width;
+      const overlapInches = parseFloat(document.getElementById('inputOverlap').value);
+
+      // Effective size corresponds to paper dimensions minus overlap
+      const effectiveW = pW - overlapInches;
+      const effectiveH = pH - overlapInches;
+
+      const cols = Math.ceil(canvasWidthInches / effectiveW);
+      const rows = Math.ceil(canvasHeightInches / effectiveH);
+
+      const pdf = new jsPDF({
+        orientation: isPortrait ? 'p' : 'l',
+        unit: 'in',
+        format: [pW, pH]
+      });
+
+      // Export canvas at multiplier to secure crisp printable graphics (300 DPI layout bounds)
+      const hdMultiplier = 3.125; // Scale mapping to perfect 300 DPI representation
+      const hdBgCanvas = canvas.toCanvasElement(hdMultiplier);
+
+      const virtualCanvasW = canvas.getWidth() * hdMultiplier;
+      const virtualCanvasH = canvas.getHeight() * hdMultiplier;
+
+      // Mathematical Ratio conversions
+      const scaleX = virtualCanvasW / canvasWidthInches;
+      const scaleY = virtualCanvasH / canvasHeightInches;
+
+      let index = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (index > 0) {
+            pdf.addPage();
+          }
+
+          // Calculate precise source bounding rectangle coordinate parameters (with physical overlap offsets)
+          const srcX = c * effectiveW * scaleX;
+          const srcY = r * effectiveH * scaleY;
+          const srcW = Math.min(pW * scaleX, virtualCanvasW - srcX);
+          const srcH = Math.min(pH * scaleY, virtualCanvasH - srcY);
+
+          // Generate crop slice target from high-res element
+          const sliceCanvas = document.createElement('canvas');
+          sliceCanvas.width = pW * scaleX;
+          sliceCanvas.height = pH * scaleY;
+          const sliceCtx = sliceCanvas.getContext('2d');
+
+          // Paint solid background matching canvas base
+          sliceCtx.fillStyle = canvas.backgroundColor || '#111827';
+          sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+
+          // Slice appropriate source region
+          sliceCtx.drawImage(
+            hdBgCanvas,
+            srcX,
+            srcY,
+            srcW,
+            srcH,
+            0,
+            0,
+            srcW,
+            srcH
+          );
+
+          const sliceDataUrl = sliceCanvas.toDataURL('image/jpeg', 0.95);
+          
+          // Draw image to fill page
+          pdf.addImage(sliceDataUrl, 'JPEG', 0, 0, pW, pH);
+
+          // Draw overlap paste borders & diagnostics watermark identifiers
+          pdf.setLineWidth(0.01);
+          pdf.setDrawColor(180, 180, 180);
+          
+          if (overlapInches > 0) {
+            pdf.setLineDashPattern([0.1, 0.1], 0);
+            
+            // Overlap border guideline marks
+            pdf.rect(0, 0, pW, pH, 'S');
+            
+            pdf.setFontSize(8);
+            pdf.setTextColor(150, 150, 150);
+            pdf.text(`Pasting Trim Gutter (${overlapInches}" margin)`, 0.25, pH - 0.2);
+          }
+
+          // Physical grid identifier printed directly in absolute safe zone
+          pdf.setFontSize(9);
+          pdf.setTextColor(2, 132, 199);
+          pdf.text(`TARPapel Tiled Page: Row ${r+1}, Col ${c+1} (Sheet ${index+1} of ${cols * rows})`, 0.25, 0.35);
+
+          index++;
+        }
+      }
+
+      pdf.save(`tarpapel_print_ready_${cols}x${rows}_tiles.pdf`);
+
+      updateTilingMatrix();
+      showToast("PDF Compile Complete!", "Saved print-ready tiled PDF output.", "check");
+    }
+  </script>
+</body>
+</html>
